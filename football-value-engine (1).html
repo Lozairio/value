@@ -1,0 +1,1184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Football Value Analyst</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #06090c;
+    --bg2: #0d1218;
+    --bg3: #131b24;
+    --border: #1e2d3d;
+    --border2: #243547;
+    --acid: #00e87a;
+    --acid-dim: rgba(0,232,122,0.12);
+    --acid-glow: rgba(0,232,122,0.25);
+    --amber: #f5a623;
+    --amber-dim: rgba(245,166,35,0.12);
+    --red: #ff3b5c;
+    --red-dim: rgba(255,59,92,0.12);
+    --blue: #3b9eff;
+    --text: #e8edf2;
+    --text2: #8a9bb0;
+    --text3: #4a5d70;
+    --strong-value: #00e87a;
+    --value: #7dd67a;
+    --slight: #f5a623;
+    --no-value: #8a9bb0;
+    --lay: #ff3b5c;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Barlow', sans-serif;
+    min-height: 100vh;
+    font-size: 15px;
+    line-height: 1.5;
+  }
+
+  /* Noise overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 9999;
+    opacity: 0.3;
+  }
+
+  header {
+    border-bottom: 1px solid var(--border);
+    padding: 18px 40px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    background: rgba(6,9,12,0.92);
+    backdrop-filter: blur(12px);
+    z-index: 100;
+  }
+
+  .logo {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-weight: 800;
+    font-size: 20px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--acid);
+  }
+
+  .logo span { color: var(--text2); font-weight: 400; }
+
+  .badge {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    color: var(--text3);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    padding: 4px 10px;
+    border-radius: 3px;
+  }
+
+  .container {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 40px 24px 80px;
+  }
+
+  .hero {
+    margin-bottom: 40px;
+    padding-bottom: 36px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .hero h1 {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 48px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+    line-height: 1;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+
+  .hero h1 em {
+    color: var(--acid);
+    font-style: normal;
+  }
+
+  .hero p {
+    color: var(--text2);
+    font-size: 15px;
+    max-width: 500px;
+  }
+
+  /* Sections */
+  .section {
+    margin-bottom: 24px;
+  }
+
+  .section-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--acid);
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .section-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* Panel */
+  .panel {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 20px;
+  }
+
+  /* Fixture row */
+  .fixture-row {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: 12px;
+    align-items: center;
+    margin-bottom: 16px;
+  }
+
+  .vs-tag {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-weight: 800;
+    font-size: 18px;
+    color: var(--text3);
+    text-align: center;
+  }
+
+  .meta-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 12px;
+  }
+
+  /* Input */
+  label {
+    display: block;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--text3);
+    margin-bottom: 6px;
+    font-family: 'IBM Plex Mono', monospace;
+  }
+
+  input, select, textarea {
+    width: 100%;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 10px 14px;
+    font-family: 'Barlow', sans-serif;
+    font-size: 15px;
+    border-radius: 4px;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+
+  input:focus, select:focus, textarea:focus {
+    border-color: var(--acid);
+    background: var(--bg3);
+  }
+
+  input::placeholder, textarea::placeholder {
+    color: var(--text3);
+  }
+
+  select option {
+    background: var(--bg3);
+  }
+
+  textarea {
+    resize: vertical;
+    min-height: 80px;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  /* Markets */
+  .markets-grid {
+    display: grid;
+    gap: 10px;
+  }
+
+  .market-row {
+    display: grid;
+    grid-template-columns: 180px 1fr 1fr 1fr auto;
+    gap: 10px;
+    align-items: end;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    padding: 12px 14px;
+    border-radius: 5px;
+  }
+
+  .market-row select { background: var(--bg); }
+
+  .del-btn {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--text3);
+    width: 34px;
+    height: 34px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.15s;
+    flex-shrink: 0;
+  }
+
+  .del-btn:hover { border-color: var(--red); color: var(--red); }
+
+  .add-market-btn {
+    background: none;
+    border: 1px dashed var(--border2);
+    color: var(--text2);
+    padding: 10px 16px;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: 13px;
+    font-family: 'Barlow', sans-serif;
+    letter-spacing: 0.5px;
+    transition: all 0.15s;
+    width: 100%;
+    margin-top: 8px;
+  }
+
+  .add-market-btn:hover { border-color: var(--acid); color: var(--acid); }
+
+  /* CTA */
+  .analyse-btn {
+    background: var(--acid);
+    color: #000;
+    border: none;
+    padding: 14px 36px;
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 18px;
+    font-weight: 800;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    border-radius: 5px;
+    cursor: pointer;
+    transition: all 0.15s;
+    width: 100%;
+    margin-top: 8px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .analyse-btn:hover { background: #00ff8a; transform: translateY(-1px); box-shadow: 0 8px 30px var(--acid-glow); }
+  .analyse-btn:active { transform: translateY(0); }
+  .analyse-btn:disabled { background: var(--border2); color: var(--text3); cursor: not-allowed; transform: none; box-shadow: none; }
+
+  /* Loading */
+  .loading-panel {
+    display: none;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 40px;
+    text-align: center;
+  }
+
+  .loading-panel.active { display: block; }
+
+  .spinner {
+    width: 36px;
+    height: 36px;
+    border: 2px solid var(--border);
+    border-top-color: var(--acid);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    margin: 0 auto 16px;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .loading-text {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    color: var(--text2);
+    letter-spacing: 1px;
+  }
+
+  .loading-sub {
+    font-size: 11px;
+    color: var(--text3);
+    margin-top: 6px;
+    font-family: 'IBM Plex Mono', monospace;
+  }
+
+  /* Results */
+  #results { display: none; }
+  #results.active { display: block; }
+
+  .fixture-header {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 24px 28px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+    gap: 20px;
+  }
+
+  .fixture-teams {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 28px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  .fixture-teams span { color: var(--text3); margin: 0 10px; font-weight: 400; }
+
+  .fixture-meta {
+    text-align: right;
+  }
+
+  .fixture-comp {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    color: var(--acid);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  .fixture-date {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    color: var(--text3);
+    margin-top: 3px;
+  }
+
+  /* Summary bar */
+  .summary-bar {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 16px 20px;
+    display: flex;
+    gap: 24px;
+    align-items: center;
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+  }
+
+  .summary-stat {
+    text-align: center;
+    min-width: 80px;
+  }
+
+  .summary-stat .val {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 32px;
+    font-weight: 800;
+    line-height: 1;
+  }
+
+  .summary-stat .lbl {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--text3);
+    margin-top: 3px;
+  }
+
+  .divider-v { width: 1px; background: var(--border); align-self: stretch; }
+
+  .prediction-verdict {
+    flex: 1;
+    padding: 0 16px;
+  }
+
+  .verdict-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 1px;
+    color: var(--text3);
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+
+  .verdict-text {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--text);
+    line-height: 1.3;
+  }
+
+  /* Market cards */
+  .markets-section-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--acid);
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .markets-section-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  .market-cards { display: grid; gap: 12px; }
+
+  .market-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 18px 20px;
+    border-left: 3px solid transparent;
+    animation: fadeIn 0.3s ease forwards;
+    opacity: 0;
+  }
+
+  @keyframes fadeIn {
+    to { opacity: 1; transform: translateY(0); }
+    from { opacity: 0; transform: translateY(10px); }
+  }
+
+  .market-card.strong-value { border-left-color: var(--strong-value); }
+  .market-card.value { border-left-color: var(--value); }
+  .market-card.slight-value { border-left-color: var(--slight); }
+  .market-card.no-value { border-left-color: var(--text3); }
+  .market-card.lay-opp { border-left-color: var(--lay); }
+
+  .mc-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 14px;
+    gap: 12px;
+  }
+
+  .mc-market {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--text3);
+  }
+
+  .mc-selection {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 22px;
+    font-weight: 800;
+    text-transform: uppercase;
+    margin-top: 1px;
+  }
+
+  .value-chip {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    padding: 5px 12px;
+    border-radius: 3px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .chip-strong-value { background: var(--acid-dim); color: var(--acid); border: 1px solid rgba(0,232,122,0.3); }
+  .chip-value { background: rgba(125,214,122,0.1); color: var(--value); border: 1px solid rgba(125,214,122,0.3); }
+  .chip-slight-value { background: var(--amber-dim); color: var(--amber); border: 1px solid rgba(245,166,35,0.3); }
+  .chip-no-value { background: rgba(138,155,176,0.08); color: var(--text3); border: 1px solid var(--border); }
+  .chip-lay-opp { background: var(--red-dim); color: var(--red); border: 1px solid rgba(255,59,92,0.3); }
+
+  .mc-stats {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-bottom: 14px;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 12px;
+  }
+
+  .mc-stat { text-align: center; }
+
+  .mc-stat-val {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 18px;
+    font-weight: 600;
+    line-height: 1;
+  }
+
+  .mc-stat-lbl {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 1px;
+    color: var(--text3);
+    text-transform: uppercase;
+    margin-top: 4px;
+  }
+
+  .edge-positive { color: var(--acid); }
+  .edge-slight { color: var(--amber); }
+  .edge-negative { color: var(--red); }
+  .edge-neutral { color: var(--text2); }
+
+  .confidence-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .conf-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    color: var(--text3);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    min-width: 80px;
+  }
+
+  .conf-track {
+    flex: 1;
+    height: 4px;
+    background: var(--bg3);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+
+  .conf-fill {
+    height: 100%;
+    border-radius: 2px;
+    transition: width 1s ease;
+  }
+
+  .conf-pct {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    color: var(--text2);
+    min-width: 32px;
+    text-align: right;
+  }
+
+  .mc-reasoning {
+    font-size: 13px;
+    color: var(--text2);
+    line-height: 1.6;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+  }
+
+  /* Narrative section */
+  .narrative-panel {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 22px;
+    margin-top: 24px;
+  }
+
+  .narrative-title {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 14px;
+    font-weight: 800;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--text3);
+    margin-bottom: 12px;
+  }
+
+  .narrative-text {
+    font-size: 14px;
+    color: var(--text2);
+    line-height: 1.75;
+  }
+
+  /* Disclaimer */
+  .disclaimer {
+    margin-top: 32px;
+    padding: 14px 18px;
+    background: rgba(245,166,35,0.06);
+    border: 1px solid rgba(245,166,35,0.2);
+    border-radius: 5px;
+    font-size: 12px;
+    color: var(--text3);
+    line-height: 1.6;
+  }
+
+  .disclaimer strong { color: var(--amber); }
+
+  /* Error */
+  .error-panel {
+    display: none;
+    background: var(--red-dim);
+    border: 1px solid rgba(255,59,92,0.3);
+    border-radius: 6px;
+    padding: 18px 22px;
+    color: var(--red);
+    font-size: 14px;
+    margin-top: 16px;
+  }
+
+  .error-panel.active { display: block; }
+
+  /* Reset btn */
+  .reset-btn {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--text2);
+    padding: 9px 18px;
+    font-family: 'Barlow', sans-serif;
+    font-size: 13px;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.15s;
+    margin-top: 24px;
+  }
+
+  .reset-btn:hover { border-color: var(--text2); color: var(--text); }
+
+  @media (max-width: 640px) {
+    header { padding: 14px 16px; }
+    .container { padding: 24px 16px 60px; }
+    .hero h1 { font-size: 34px; }
+    .fixture-row { grid-template-columns: 1fr; }
+    .vs-tag { display: none; }
+    .meta-row { grid-template-columns: 1fr 1fr; }
+    .market-row { grid-template-columns: 1fr 1fr; }
+    .market-row > *:first-child { grid-column: 1 / -1; }
+    .mc-stats { grid-template-columns: repeat(2, 1fr); }
+    .fixture-header { flex-direction: column; }
+    .fixture-meta { text-align: left; }
+    .summary-bar { gap: 16px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">Value<span>Analyst</span></div>
+  <div class="badge">AI-Powered · Football · v2.0</div>
+</header>
+
+<div class="container">
+
+  <div class="hero">
+    <h1>Football <em>Value</em><br>Betting Engine</h1>
+    <p>Enter any fixture and odds. Get AI-powered value analysis, predictions, and confidence ratings — built around your betting workflow.</p>
+  </div>
+
+  <!-- FIXTURE -->
+  <div class="section">
+    <div class="section-label">01 — Fixture</div>
+    <div class="panel">
+      <div class="fixture-row">
+        <div>
+          <label>Home Team</label>
+          <input type="text" id="homeTeam" placeholder="e.g. Arsenal" />
+        </div>
+        <div class="vs-tag">VS</div>
+        <div>
+          <label>Away Team</label>
+          <input type="text" id="awayTeam" placeholder="e.g. Chelsea" />
+        </div>
+      </div>
+      <div class="meta-row">
+        <div>
+          <label>Competition</label>
+          <input type="text" id="competition" placeholder="e.g. Premier League" />
+        </div>
+        <div>
+          <label>Date</label>
+          <input type="date" id="matchDate" />
+        </div>
+        <div>
+          <label>Venue (optional)</label>
+          <input type="text" id="venue" placeholder="e.g. Emirates Stadium" />
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MARKETS & ODDS -->
+  <div class="section">
+    <div class="section-label">02 — Markets &amp; Odds</div>
+    <div class="panel">
+      <div class="markets-grid" id="marketsGrid"></div>
+      <button class="add-market-btn" onclick="addMarket()">+ Add Market</button>
+    </div>
+  </div>
+
+  <!-- CONTEXT -->
+  <div class="section">
+    <div class="section-label">03 — Context &amp; Intelligence (optional)</div>
+    <div class="panel">
+      <label>Form, injuries, H2H, tactical notes, weather, motivation...</label>
+      <textarea id="context" placeholder="e.g. Arsenal unbeaten in last 6 home fixtures. Chelsea missing Reece James (hamstring). H2H: Arsenal won 3 of last 5 meetings. High-stakes game — Arsenal chasing top 4 spot."></textarea>
+    </div>
+  </div>
+
+  <!-- GROQ KEY -->
+  <div class="section">
+    <div class="section-label">04 — Groq API Key</div>
+    <div class="panel">
+      <label>API Key (stored in-session only — never sent anywhere except Groq)</label>
+      <input type="password" id="groqKey" placeholder="gsk_..." autocomplete="off" />
+      <div style="margin-top:8px;font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--text3);">Get a free key at <a href="https://console.groq.com" target="_blank" style="color:var(--acid);text-decoration:none;">console.groq.com</a> · Model: llama-3.3-70b-versatile</div>
+    </div>
+  </div>
+
+  <!-- BUTTON -->
+  <button class="analyse-btn" id="analyseBtn" onclick="runAnalysis()">
+    ⚡ Analyse Value
+  </button>
+
+  <!-- LOADING -->
+  <div class="loading-panel" id="loadingPanel">
+    <div class="spinner"></div>
+    <div class="loading-text">RUNNING VALUE ANALYSIS</div>
+    <div class="loading-sub" id="loadingMsg">Modelling probabilities...</div>
+  </div>
+
+  <!-- ERROR -->
+  <div class="error-panel" id="errorPanel"></div>
+
+  <!-- RESULTS -->
+  <div id="results">
+
+    <div style="margin-bottom: 20px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;">
+      <div class="section-label" style="margin-bottom: 0; flex: 1;">Analysis Output</div>
+      <button class="reset-btn" onclick="resetApp()">← New Analysis</button>
+    </div>
+
+    <div class="fixture-header">
+      <div>
+        <div style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--text3);letter-spacing:1px;text-transform:uppercase;margin-bottom:6px;">FIXTURE</div>
+        <div class="fixture-teams" id="resultsFixture"></div>
+      </div>
+      <div class="fixture-meta">
+        <div class="fixture-comp" id="resultsComp"></div>
+        <div class="fixture-date" id="resultsDate"></div>
+      </div>
+    </div>
+
+    <div class="summary-bar" id="summaryBar"></div>
+
+    <div class="markets-section-label">Market Analysis</div>
+    <div class="market-cards" id="marketCards"></div>
+
+    <div class="narrative-panel" id="narrativePanel">
+      <div class="narrative-title">📊 Analyst Commentary</div>
+      <div class="narrative-text" id="narrativeText"></div>
+    </div>
+
+    <div class="disclaimer">
+      <strong>⚠️ Responsible Betting:</strong> This analysis is AI-generated for informational purposes only. It is not financial advice. Past performance does not guarantee future results. Never bet more than you can afford to lose. Please gamble responsibly.
+    </div>
+
+  </div>
+
+</div>
+
+<script>
+let markets = [];
+let marketIdCounter = 0;
+
+const marketTypes = [
+  "Match Result (1X2)",
+  "Double Chance",
+  "Draw No Bet",
+  "Both Teams to Score",
+  "Over/Under 2.5 Goals",
+  "Over/Under 1.5 Goals",
+  "Over/Under 3.5 Goals",
+  "Asian Handicap",
+  "Correct Score",
+  "First Goal Scorer",
+  "Anytime Goal Scorer",
+  "Half-Time Result",
+  "Half-Time/Full-Time",
+  "Clean Sheet",
+  "Total Corners",
+  "Total Cards",
+  "Other"
+];
+
+function addMarket() {
+  const id = ++marketIdCounter;
+  markets.push(id);
+  renderMarkets();
+}
+
+function removeMarket(id) {
+  markets = markets.filter(m => m !== id);
+  renderMarkets();
+}
+
+function renderMarkets() {
+  const grid = document.getElementById('marketsGrid');
+  grid.innerHTML = '';
+  markets.forEach(id => {
+    const div = document.createElement('div');
+    div.className = 'market-row';
+    div.innerHTML = `
+      <div>
+        <label>Market</label>
+        <select id="mt_${id}">
+          ${marketTypes.map(t => `<option>${t}</option>`).join('')}
+        </select>
+      </div>
+      <div>
+        <label>Selection</label>
+        <input type="text" id="sel_${id}" placeholder="e.g. Arsenal Win" />
+      </div>
+      <div>
+        <label>Back Odds</label>
+        <input type="number" id="odds_${id}" placeholder="e.g. 2.10" step="0.01" min="1" />
+      </div>
+      <div>
+        <label>Bookmaker</label>
+        <input type="text" id="bk_${id}" placeholder="e.g. Bet365" />
+      </div>
+      <button class="del-btn" onclick="removeMarket(${id})" title="Remove">×</button>
+    `;
+    grid.appendChild(div);
+  });
+}
+
+// Pre-add 2 default markets
+addMarket();
+addMarket();
+
+// Loading messages
+const loadingMessages = [
+  "Modelling true probabilities...",
+  "Comparing implied vs estimated odds...",
+  "Calculating edge percentages...",
+  "Assessing market efficiency...",
+  "Building confidence ratings...",
+  "Cross-referencing contextual factors...",
+  "Finalising value assessment..."
+];
+
+let loadingInterval = null;
+let loadingIdx = 0;
+
+function startLoading() {
+  loadingIdx = 0;
+  const el = document.getElementById('loadingMsg');
+  el.textContent = loadingMessages[0];
+  loadingInterval = setInterval(() => {
+    loadingIdx = (loadingIdx + 1) % loadingMessages.length;
+    el.textContent = loadingMessages[loadingIdx];
+  }, 1800);
+}
+
+function stopLoading() {
+  if (loadingInterval) { clearInterval(loadingInterval); loadingInterval = null; }
+}
+
+function showError(msg) {
+  const el = document.getElementById('errorPanel');
+  el.textContent = msg;
+  el.classList.add('active');
+}
+
+function hideError() {
+  document.getElementById('errorPanel').classList.remove('active');
+}
+
+async function runAnalysis() {
+  hideError();
+
+  const home = document.getElementById('homeTeam').value.trim();
+  const away = document.getElementById('awayTeam').value.trim();
+  if (!home || !away) { showError('Please enter both home and away team names.'); return; }
+
+  const comp = document.getElementById('competition').value.trim() || 'Unknown Competition';
+  const date = document.getElementById('matchDate').value || 'TBC';
+  const venue = document.getElementById('venue').value.trim();
+  const context = document.getElementById('context').value.trim();
+
+  // Collect markets
+  const marketData = markets.map(id => {
+    const mt = document.getElementById(`mt_${id}`)?.value || '';
+    const sel = document.getElementById(`sel_${id}`)?.value.trim() || '';
+    const odds = parseFloat(document.getElementById(`odds_${id}`)?.value) || null;
+    const bk = document.getElementById(`bk_${id}`)?.value.trim() || '';
+    return { market: mt, selection: sel, odds, bookmaker: bk };
+  }).filter(m => m.selection && m.odds);
+
+  if (marketData.length === 0) {
+    showError('Please add at least one market with a selection and odds.');
+    return;
+  }
+
+  // UI State
+  document.getElementById('analyseBtn').disabled = true;
+  document.getElementById('loadingPanel').classList.add('active');
+  document.getElementById('results').classList.remove('active');
+  startLoading();
+
+  // Build prompt
+  const systemPrompt = `You are an elite football betting value analyst with deep expertise in statistical modelling, football analytics, and betting market efficiency. Your role is to analyse fixtures, model true probabilities, identify value bets, and provide expert commentary.
+
+When given a fixture and odds, you must:
+1. Assess the true probability of each outcome using your football knowledge and any context provided
+2. Compare your estimated probability against the bookmaker's implied probability (1/odds)
+3. Calculate the edge: (your_prob - implied_prob) * 100
+4. Assign a value rating and confidence score
+5. Provide clear, professional reasoning
+
+Always respond ONLY with valid JSON — no preamble, no markdown, no backticks. Return a JSON object with this exact structure:
+{
+  "fixture_assessment": "2-3 sentence overall match assessment",
+  "predicted_scoreline": "e.g. 2-1",
+  "predicted_result": "Home Win / Draw / Away Win",
+  "key_factors": ["factor 1", "factor 2", "factor 3"],
+  "markets": [
+    {
+      "market": "market type",
+      "selection": "selection name",
+      "back_odds": 2.10,
+      "implied_probability": "47.6%",
+      "estimated_true_probability": "54%",
+      "edge": "+6.4%",
+      "value_rating": "Strong Value | Value | Slight Value | No Value | Lay Opportunity",
+      "confidence": 72,
+      "bookmaker": "Bet365",
+      "reasoning": "2-3 sentences of expert reasoning for this specific market"
+    }
+  ],
+  "analyst_commentary": "2-3 paragraph professional commentary on the fixture, value opportunities, and key risks",
+  "total_value_bets": 2,
+  "best_bet": "Brief description of the single best value opportunity"
+}`;
+
+  const userPrompt = `Fixture: ${home} vs ${away}
+Competition: ${comp}
+Date: ${date}${venue ? `\nVenue: ${venue}` : ''}
+
+Markets to analyse:
+${marketData.map((m, i) => `${i+1}. ${m.market} — "${m.selection}" @ ${m.odds}${m.bookmaker ? ` (${m.bookmaker})` : ''}`).join('\n')}
+
+${context ? `\nAdditional Context / Intelligence:\n${context}` : ''}
+
+Analyse each market for value. Be precise, data-driven, and honest about low-confidence picks.`;
+
+  const groqKey = document.getElementById('groqKey').value.trim();
+  if (!groqKey) { showError('Please enter your Groq API key.'); document.getElementById('analyseBtn').disabled = false; return; }
+
+  try {
+    const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${groqKey}`
+      },
+      body: JSON.stringify({
+        model: "llama-3.3-70b-versatile",
+        max_tokens: 2000,
+        temperature: 0.3,
+        messages: [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: userPrompt }
+        ]
+      })
+    });
+
+    const data = await response.json();
+    if (!response.ok || data.error) throw new Error(data.error?.message || 'Groq API error');
+
+    const raw = data.choices?.[0]?.message?.content || '';
+    const clean = raw.replace(/```json|```/g, '').trim();
+    const result = JSON.parse(clean);
+
+    stopLoading();
+    document.getElementById('loadingPanel').classList.remove('active');
+    renderResults(result, { home, away, comp, date, marketData });
+
+  } catch (e) {
+    stopLoading();
+    document.getElementById('loadingPanel').classList.remove('active');
+    document.getElementById('analyseBtn').disabled = false;
+    showError('Analysis failed: ' + (e.message || 'Unknown error. Please try again.'));
+  }
+}
+
+function getValueClass(rating) {
+  if (!rating) return 'no-value';
+  const r = rating.toLowerCase();
+  if (r.includes('strong')) return 'strong-value';
+  if (r.includes('lay')) return 'lay-opp';
+  if (r.includes('slight')) return 'slight-value';
+  if (r.includes('no value')) return 'no-value';
+  if (r.includes('value')) return 'value';
+  return 'no-value';
+}
+
+function getChipClass(cls) {
+  return 'chip-' + cls;
+}
+
+function getEdgeClass(edge) {
+  if (!edge) return 'edge-neutral';
+  const num = parseFloat(edge);
+  if (num > 5) return 'edge-positive';
+  if (num > 0) return 'edge-slight';
+  if (num < 0) return 'edge-negative';
+  return 'edge-neutral';
+}
+
+function getConfColor(conf) {
+  if (conf >= 75) return 'var(--acid)';
+  if (conf >= 55) return 'var(--amber)';
+  return 'var(--red)';
+}
+
+function renderResults(result, meta) {
+  // Fixture header
+  document.getElementById('resultsFixture').innerHTML = `${meta.home} <span>vs</span> ${meta.away}`;
+  document.getElementById('resultsComp').textContent = meta.comp;
+  document.getElementById('resultsDate').textContent = meta.date !== 'TBC' ? new Date(meta.date).toLocaleDateString('en-GB', { weekday:'long', day:'numeric', month:'long', year:'numeric' }) : 'Date TBC';
+
+  // Summary bar
+  const valueBets = (result.markets || []).filter(m => {
+    const c = getValueClass(m.value_rating);
+    return c === 'strong-value' || c === 'value' || c === 'slight-value';
+  }).length;
+
+  const avgConf = result.markets?.length ? Math.round(result.markets.reduce((s,m) => s + (m.confidence||0), 0) / result.markets.length) : 0;
+
+  document.getElementById('summaryBar').innerHTML = `
+    <div class="summary-stat">
+      <div class="val" style="color:var(--acid)">${valueBets}</div>
+      <div class="lbl">Value Bets</div>
+    </div>
+    <div class="divider-v"></div>
+    <div class="summary-stat">
+      <div class="val" style="color:var(--text)">${result.markets?.length || 0}</div>
+      <div class="lbl">Markets</div>
+    </div>
+    <div class="divider-v"></div>
+    <div class="summary-stat">
+      <div class="val" style="color:${avgConf>=70?'var(--acid)':avgConf>=50?'var(--amber)':'var(--red)'}">${avgConf}%</div>
+      <div class="lbl">Avg Confidence</div>
+    </div>
+    <div class="divider-v"></div>
+    <div class="prediction-verdict">
+      <div class="verdict-label">Best Opportunity</div>
+      <div class="verdict-text">${result.best_bet || result.predicted_result || '—'}</div>
+    </div>
+  `;
+
+  // Market cards
+  const cardsEl = document.getElementById('marketCards');
+  cardsEl.innerHTML = '';
+  (result.markets || []).forEach((m, i) => {
+    const cls = getValueClass(m.value_rating);
+    const chipCls = getChipClass(cls);
+    const edgeCls = getEdgeClass(m.edge);
+    const conf = m.confidence || 0;
+    const delay = i * 80;
+
+    const card = document.createElement('div');
+    card.className = `market-card ${cls}`;
+    card.style.animationDelay = `${delay}ms`;
+    card.innerHTML = `
+      <div class="mc-top">
+        <div>
+          <div class="mc-market">${m.market}</div>
+          <div class="mc-selection">${m.selection}</div>
+        </div>
+        <div class="value-chip ${chipCls}">${m.value_rating || 'N/A'}</div>
+      </div>
+      <div class="mc-stats">
+        <div class="mc-stat">
+          <div class="mc-stat-val" style="color:var(--text)">${m.back_odds || '—'}</div>
+          <div class="mc-stat-lbl">Back Odds</div>
+        </div>
+        <div class="mc-stat">
+          <div class="mc-stat-val" style="color:var(--text2)">${m.implied_probability || '—'}</div>
+          <div class="mc-stat-lbl">Implied Prob</div>
+        </div>
+        <div class="mc-stat">
+          <div class="mc-stat-val" style="color:var(--acid)">${m.estimated_true_probability || '—'}</div>
+          <div class="mc-stat-lbl">True Prob</div>
+        </div>
+        <div class="mc-stat">
+          <div class="mc-stat-val ${edgeCls}">${m.edge || '—'}</div>
+          <div class="mc-stat-lbl">Edge</div>
+        </div>
+      </div>
+      <div class="confidence-bar">
+        <div class="conf-label">Confidence</div>
+        <div class="conf-track">
+          <div class="conf-fill" style="width:${conf}%;background:${getConfColor(conf)}"></div>
+        </div>
+        <div class="conf-pct">${conf}%</div>
+      </div>
+      ${m.reasoning ? `<div class="mc-reasoning">${m.reasoning}</div>` : ''}
+      ${m.bookmaker ? `<div style="margin-top:8px;font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--text3);">BOOKMAKER: ${m.bookmaker}</div>` : ''}
+    `;
+    cardsEl.appendChild(card);
+  });
+
+  // Narrative
+  if (result.analyst_commentary) {
+    document.getElementById('narrativeText').innerHTML = result.analyst_commentary
+      .split('\n').filter(p => p.trim()).map(p => `<p style="margin-bottom:12px">${p}</p>`).join('');
+  }
+
+  document.getElementById('results').classList.add('active');
+  document.getElementById('analyseBtn').disabled = false;
+  document.getElementById('results').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function resetApp() {
+  document.getElementById('results').classList.remove('active');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  document.getElementById('analyseBtn').disabled = false;
+}
+</script>
+</body>
+</html>
